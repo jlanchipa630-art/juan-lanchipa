@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cazador de Estrellas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        .game-wrapper {
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            border: 4px solid #ffd700;
+            border-radius: 15px;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+            cursor: crosshair;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .score-box {
+            background: rgba(0, 0, 0, 0.8);
+            color: #ffd700;
+            padding: 10px 25px;
+            border-radius: 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: 3px solid #ffd700;
+        }
+
+        .timer-box {
+            background: rgba(0, 0, 0, 0.8);
+            color: #ff6b6b;
+            padding: 10px 25px;
+            border-radius: 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: 3px solid #ff6b6b;
+        }
+
+        .timer-box.warning {
+            animation: pulse 0.5s infinite;
+            border-color: #ff0000;
+            color: #ff0000;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 10px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            pointer-events: none;
+        }
+
+        .legend-item {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 5px 15px;
+            border-radius: 15px;
+            color: white;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .star-legend {
+            width: 20px;
+            height: 20px;
+        }
+
+        .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 15px;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .game-over-screen h2 {
+            color: #ffd700;
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #ffd700;
+        }
+
+        .final-score {
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .stars-caught {
+            color: #aaa;
+            font-size: 1rem;
+            margin: 10px 0 30px 0;
+        }
+
+        .btn-restart {
+            background: linear-gradient(135deg, #ffd700 0%, #ffaa00 100%);
+            color: #0f0c29;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .btn-restart:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.7);
+        }
+
+        .hint {
+            position: absolute;
+            bottom: 55px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: rgba(255,255,255,0.5);
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        .points-popup {
+            position: absolute;
+            color: #ffd700;
+            font-size: 1.5rem;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 1s forwards;
+            text-shadow: 0 0 10px #ffd700;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-50px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <canvas id="gameCanvas" width="600" height="500"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="score-box">⭐ <span id="score">0</span></div>
+            <div class="timer-box" id="timerBox">⏱️ <span id="timer">30</span>s</div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <svg class="star-legend" viewBox="0 0 24 24" fill="#00ffff">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+                2 pts
+            </div>
+            <div class="legend-item">
+                <svg class="star-legend" viewBox="0 0 24 24" fill="#ff6b6b">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+                5 pts
+            </div>
+            <div class="legend-item">
+                <svg class="star-legend" viewBox="0 0 24 24" fill="#ffd700">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+                8 pts
+            </div>
+        </div>
+
+        <div class="hint">🖱️ Haz clic en las estrellas para atraparlas!</div>
+
+        <div class="game-over-screen" id="gameOverScreen">
+            <h2>⏰ Tiempo!</h2>
+            <p class="final-score">Puntuación: <span id="finalScore" style="color: #ffd700; font-size: 2rem;">0</span></p>
+            <p class="stars-caught" id="starsCaught">Estrellas atrapadas: 0</p>
+            <button class="btn-restart" onclick="restartGame()">🔄 Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const scoreEl = document.getElementById('score');
+        const timerEl = document.getElementById('timer');
+        const timerBox = document.getElementById('timerBox');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+        const starsCaughtEl = document.getElementById('starsCaught');
+
+        let gameRunning = false;
+        let score = 0;
+        let timeLeft = 30;
+        let frames = 0;
+        let totalStars = 0;
+        
+        const starTypes = [
+            { color: '#00ffff', points: 2, size: 22, speed: 3, probability: 0.6 },
+            { color: '#ff6b6b', points: 5, size: 30, speed: 4, probability: 0.3 },
+            { color: '#ffd700', points: 8, size: 38, speed: 5, probability: 0.1 }
+        ];
+
+        let stars = [];
+        let particles = [];
+        let backgroundStars = [];
+        let clickEffects = [];
+        
+        function createBackgroundStars() {
+            backgroundStars = [];
+            for (let i = 0; i < 80; i++) {
+                backgroundStars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    twinkle: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function drawBackground() {
+            backgroundStars.forEach(star => {
+                star.twinkle += 0.05;
+                const alpha = (Math.sin(star.twinkle) + 1) / 2 * 0.5 + 0.3;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function init() {
+            createBackgroundStars();
+            gameRunning = true;
+            score = 0;
+            timeLeft = 30;
+            frames = 0;
+            totalStars = 0;
+            stars = [];
+            particles = [];
+            clickEffects = [];
+            
+            timerBox.classList.remove('warning');
+            gameOverScreen.style.display = 'none';
+            
+            updateUI();
+            
+            const timerInterval = setInterval(() => {
+                if (!gameRunning) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                timeLeft--;
+                timerEl.textContent = timeLeft;
+                
+                if (timeLeft <= 5) {
+                    timerBox.classList.add('warning');
+                }
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function restartGame() {
+            init();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            finalScoreEl.textContent = score;
+            starsCaughtEl.textContent = "Estrellas atrapadas: " + totalStars;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        function updateUI() {
+            scoreEl.textContent = score;
+            timerEl.textContent = timeLeft;
+        }
+
+        function spawnStar() {
+            const rand = Math.random();
+            let type;
+            
+            if (rand < 0.6) type = starTypes[0];
+            else if (rand < 0.9) type = starTypes[1];
+            else type = starTypes[2];
+            
+            stars.push({
+                x: Math.random() * (canvas.width - 80) + 40,
+                y: -50,
+                ...type,
+                rotation: 0,
+                rotationSpeed: Math.random() * 0.1 - 0.05
+            });
+        }
+
+        function createCatchParticles(x, y, color) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: (Math.random() - 0.5) * 12,
+                    life: 30,
+                    color: color,
+                    size: Math.random() * 5 + 2
+                });
+            }
+        }
+
+        function createClickEffect(x, y) {
+            clickEffects.push({
+                x: x,
+                y: y,
+                radius: 15,
+                alpha: 1
+            });
+        }
+
+        function showPointsPopup(x, y, points) {
+            const popup = document.createElement('div');
+            popup.className = 'points-popup';
+            popup.textContent = '+' + points;
+            popup.style.left = (canvas.getBoundingClientRect().left + x) + 'px';
+            popup.style.top = (canvas.getBoundingClientRect().top + y) + 'px';
+            document.body.appendChild(popup);
+            setTimeout(() => popup.remove(), 1000);
+        }
+
+        function drawStarShape(x, y, size, color, rotation) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 25;
+            
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+                const px = Math.cos(angle) * size;
+                const py = Math.sin(angle) * size;
+                
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function updateParticles() {
+            particles = particles.filter(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.size *= 0.95;
+                return p.life > 0;
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life / 30;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function updateClickEffects() {
+            clickEffects = clickEffects.filter(effect => {
+                effect.radius += 4;
+                effect.alpha -= 0.06;
+                return effect.alpha > 0;
+            });
+        }
+
+        function drawClickEffects() {
+            clickEffects.forEach(effect => {
+                ctx.strokeStyle = `rgba(255, 255, 255, ${effect.alpha})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, effect.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, effect.radius * 0.6, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            ctx.fillStyle = 'rgba(15, 12, 41, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            
+            const spawnRate = Math.max(20, 50 - (30 - timeLeft));
+            if (frames % spawnRate === 0) {
+                spawnStar();
+            }
+            
+            stars = stars.filter(star => {
+                star.y += star.speed;
+                star.rotation += star.rotationSpeed;
+                return star.y < canvas.height + 60;
+            });
+            
+            stars.forEach(star => {
+                drawStarShape(star.x, star.y, star.size, star.color, star.rotation);
+            });
+            
+            updateParticles();
+            drawParticles();
+            
+            updateClickEffects();
+            drawClickEffects();
+            
+            frames++;
+            requestAnimationFrame(gameLoop);
+        }
+
+        canvas.addEventListener('click', function(e) {
+            if (!gameRunning) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+            
+            createClickEffect(clickX, clickY);
+            
+            let caught = false;
+            
+            for (let i = stars.length - 1; i >= 0; i--) {
+                const star = stars[i];
+                const dx = clickX - star.x;
+                const dy = clickY - star.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < star.size + 15) {
+                    score += star.points;
+                    totalStars++;
+                    createCatchParticles(star.x, star.y, star.color);
+                    showPointsPopup(star.x, star.y, star.points);
+                    updateUI();
+                    stars.splice(i, 1);
+                    caught = true;
+                    break;
+                }
+            }
+        });
+
+        init();
+    </script>
+
+</body>
+</html>
